@@ -106,9 +106,9 @@ pip install -r requirements.txt
 > Follow the 2-slide guide from the workshop if you get stuck. Organizers will be circulating during setup.
 
 ```
-PURDUE_GENAI_BASE_URL="https://genai.purdue.edu/api/v1"
+### Will need to create an .env file, this is what will go inside:
 PURDUE_GENAI_API_KEY="paste_your_token_here"
-GENAI_MODEL_NAME="openai/gpt-4o"
+
 ```
 
 | Variable | Meaning |
