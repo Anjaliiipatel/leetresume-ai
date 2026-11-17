@@ -105,17 +105,6 @@ pip install -r requirements.txt
 
 > Follow the 2-slide guide from the workshop if you get stuck. Organizers will be circulating during setup.
 
-### 5. Configure your `.env` file
-
-Copy the template:
-
-```bash
-cp .env.example .env          # Mac / Linux
-copy .env.example .env        # Windows
-```
-
-Open `.env` and paste your token:
-
 ```
 PURDUE_GENAI_BASE_URL="https://genai.purdue.edu/api/v1"
 PURDUE_GENAI_API_KEY="paste_your_token_here"
