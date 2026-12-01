@@ -72,22 +72,76 @@ def extract_pdf(data: bytes):
     return "\n".join(p for p in pages if p.strip()), len(reader.pages)
 
 
+@st.cache_resource
 def get_llm(model: str, temperature: float):
-    # TODO 1: return LLM(model=model, base_url=BASE_URL, api_key=API_KEY, temperature=temperature)
-    # Tip: decorate with @st.cache_resource so Streamlit reruns reuse one client.
-    raise NotImplementedError("TODO 1: initialize the LLM")
+    return LLM(model=model, base_url=BASE_URL, api_key=API_KEY, temperature=temperature)
 
 
 def run_pipeline(llm, resume_text, job_desc, role_type, tone, sections, max_bullets, on_step):
     """Critic -> Writer. Returns (critique_markdown, rewrite_markdown)."""
-    # TODO 2: create critic_agent and writer_agent
-    #   Agent(role=..., goal=..., backstory=..., llm=llm, verbose=False, allow_delegation=False)
-    # TODO 3: create task_critique and task_rewrite
-    #   Task(description=..., expected_output=..., agent=...)
-    #   Give task_rewrite context=[task_critique] so the writer sees the audit.
-    # TODO 4: assemble Crew(agents=[...], tasks=[...], process=Process.sequential),
-    #   call .kickoff(), then return (critique_text, rewrite_text) from output.tasks_output[i].raw
-    raise NotImplementedError("TODOs 2-4: build the agents, tasks, and crew")
+    critic_agent = Agent(
+        role="Principal Technical Screener & ATS Specialist",
+        goal="Identify missing technical proficiencies, keyword gaps, and weak passive phrasing.",
+        backstory=(
+            "You are an expert technical hiring screener specializing in early-career engineering "
+            "and cybersecurity roles. You rigorously score resumes on keyword alignment, impact "
+            "clarity, and ATS parsing integrity."
+        ),
+        llm=llm, verbose=False, allow_delegation=False,
+    )
+    writer_agent = Agent(
+        role="Elite Technical Resume Strategist",
+        goal="Rewrite resume bullets using the Google XYZ formula without fabricating technical experience.",
+        backstory=(
+            "You transform rough technical bullets into high-impact, quantifiable contributions. "
+            "You adhere strictly to truthfulness: never fabricate metrics, tools, or roles that the "
+            "candidate did not mention. Structure achievements as: Accomplished [X], measured by [Y], "
+            "by doing [Z]."
+        ),
+        llm=llm, verbose=False, allow_delegation=False,
+    )
+    task_critique = Task(
+        description=(
+            f"Target role type: {role_type}\n\nCANDIDATE RESUME:\n{resume_text}\n\n"
+            f"TARGET JOB DESCRIPTION:\n{job_desc}\n\n"
+            "Audit the resume against the job description and produce:\n"
+            "1. Match summary (2-3 sentences)\n"
+            "2. Missing or under-emphasized technologies and keywords\n"
+            "3. Weak bullets: quote each one and say why it is weak (passive, vague, no metric)\n"
+            "4. The 3 highest-impact improvement vectors\n"
+            "5. ATS formatting risks"
+        ),
+        expected_output="A prioritized Markdown audit with the five numbered sections above.",
+        agent=critic_agent,
+        callback=lambda _o: on_step("✅ Gap analysis complete. Passing diagnostics to the Technical Writer..."),
+    )
+    task_rewrite = Task(
+        description=(
+            f"CANDIDATE RESUME:\n{resume_text}\n\n"
+            f"Using the critic's audit as context, rewrite ONLY these sections: {', '.join(sections)}.\n"
+            f"Tone: {tone}. Use at most {max_bullets} bullets per role or project.\n"
+            "Rules: every bullet follows the Google XYZ formula (Accomplished [X] as measured by [Y], "
+            "by doing [Z]) and starts with a strong past-tense verb. Weave in missing keywords ONLY "
+            "when the resume supports them. NEVER invent metrics, tools, or roles. Where a number is "
+            "missing, use a placeholder like [N] for the candidate to fill in. "
+            "Format in clean Markdown and end with a '## Metrics to fill in' checklist."
+        ),
+        expected_output="Revised sections in clean Markdown, followed by a metrics checklist.",
+        agent=writer_agent,
+        context=[task_critique],
+        callback=lambda _o: on_step("✅ Rewrite complete."),
+    )
+    career_crew = Crew(
+        agents=[critic_agent, writer_agent],
+        tasks=[task_critique, task_rewrite],
+        process=Process.sequential,
+        verbose=False,
+    )
+    output = career_crew.kickoff()
+    steps = output.tasks_output
+    critique = steps[0].raw if steps else ""
+    rewrite = steps[-1].raw if steps else output.raw
+    return critique, rewrite
 
 
 # ---------- Sidebar ----------
