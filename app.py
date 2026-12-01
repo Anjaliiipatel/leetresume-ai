@@ -14,15 +14,16 @@ from pypdf import PdfReader
 
 load_dotenv()
 
-BASE_URL = os.getenv("PURDUE_GENAI_BASE_URL", "https://genai.purdue.edu/api/v1")
+BASE_URL = os.getenv("PURDUE_GENAI_BASE_URL", "https://genai.rcac.purdue.edu/api")
 API_KEY = os.getenv("PURDUE_GENAI_API_KEY")
-DEFAULT_MODEL = os.getenv("GENAI_MODEL_NAME", "openai/gpt-4o")
+DEFAULT_MODEL = os.getenv("GENAI_MODEL_NAME", "openai/llama3.1:latest")
 SAMPLE_DIR = Path(__file__).parent / "sample_data"
 SAMPLE_PDF = SAMPLE_DIR / "sample_swe_resume.pdf"
 SAMPLE_JD = SAMPLE_DIR / "sample_swe_internship_posting.txt"
-# Verify these IDs against the GenAI Studio model catalog before the event.
+# GenAI Studio hosts open-weight models. The part after "openai/" must match a model ID
+# in the Studio model list (check the hosted models page before the event).
 MODELS = list(dict.fromkeys(
-    [DEFAULT_MODEL, "openai/gpt-4o", "openai/claude-3-5-sonnet", "openai/llama-3.1-70b"]
+    [DEFAULT_MODEL, "openai/llama3.1:latest", "openai/gpt-oss:120b"]
 )) + ["Custom..."]
 
 st.set_page_config(page_title="LeetResume.AI", page_icon="📄", layout="wide")
